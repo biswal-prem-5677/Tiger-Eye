@@ -26,7 +26,7 @@ from PIL import Image
 # project root is two levels up
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from paths import RAW, DUPLICATES_CSV, ensure_dirs  # noqa: E402
+from paths import CASES_CSV, RAW, DUPLICATES_CSV, ensure_dirs  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -83,6 +83,17 @@ def detect_duplicates(threshold: int = 8) -> pd.DataFrame:
     ensure_dirs()
 
     records: list[dict] = []
+    if not CASES_CSV.exists():
+        raise FileNotFoundError(f"Manifest not found: {CASES_CSV}")
+
+    cases = pd.read_csv(CASES_CSV, dtype=str, keep_default_na=False).fillna("")
+    missing_columns = {"image_id", "path"} - set(cases.columns)
+    if missing_columns:
+        raise ValueError(f"Manifest is missing required columns: {sorted(missing_columns)}")
+
+    case_paths = cases["path"].str.replace("\\", "/", regex=False)
+    path_to_id = dict(zip(case_paths, cases["image_id"]))
+
     exact_map: dict[str, str] = {}       # sha256 -> first image_id
     dhash_bins: dict[int, list[str]] = {}  # dhash -> list of image_ids
 
@@ -97,9 +108,11 @@ def detect_duplicates(threshold: int = 8) -> pd.DataFrame:
         if (idx + 1) % 100 == 0:
             print(f"  {idx + 1}/{len(image_paths)}...")
 
-        pmcid = path.parent.name
-        seq_str = path.stem.split("_")[-1].lstrip("0") or "0"
-        image_id = f"{pmcid}_{int(seq_str):03d}"
+        project_path = path.relative_to(CASES_CSV.parent.parent).as_posix()
+        image_id = path_to_id.get(project_path)
+        if image_id is None:
+            print(f"  ! skipped untracked image: {project_path}")
+            continue
 
         # --- exact match ---
         try:

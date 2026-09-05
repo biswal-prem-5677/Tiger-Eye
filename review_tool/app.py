@@ -11,6 +11,7 @@ Run with:
 from __future__ import annotations
 
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -33,7 +34,7 @@ from paths import (  # noqa: E402
 # Constants
 # ---------------------------------------------------------------------------
 
-LABELS = ["POSITIVE", "NEGATIVE", "DUPLICATE", "UNCERTAIN"]
+LABELS = ["UNREVIEWED", "POSITIVE", "NEGATIVE", "DUPLICATE", "UNCERTAIN"]
 SEQUENCES = ["UNKNOWN", "T1", "T2", "T2STAR", "FLAIR", "SWI", "QSM", "DWI", "CT"]
 PLANES = ["UNKNOWN", "AXIAL", "CORONAL", "SAGITTAL"]
 ARROW_OPTS = ["UNKNOWN", "TRUE", "FALSE"]
@@ -164,36 +165,32 @@ def main() -> None:
     )
 
     # Navigation
-    nav_col, _ = st.columns([1, 3])
-    with nav_col:
-        direction = st.radio("Navigate", ["Next", "Prev", "Jump"], horizontal=True)
-
-    if direction == "Jump":
-        target_id = st.text_input("Go to image_id (e.g. PMC10149840_001)").strip()
-        if target_id:
-            mask = view["image_id"] == target_id
-            if mask.any():
-                current_pos = mask.idxmax()
-            else:
-                st.warning(f"'{target_id}' not in current view.")
-                current_pos = 0
-        else:
-            current_pos = 0
-    else:
-        key = "current_review_pos"
-        if key not in st.session_state:
-            st.session_state[key] = 0
-        if direction == "Next":
-            st.session_state[key] = min(st.session_state[key] + 1, len(view) - 1)
-        elif direction == "Prev":
-            st.session_state[key] = max(st.session_state[key] - 1, 0)
-        current_pos = st.session_state[key]
-
     if len(view) == 0:
         st.info("No images match the current filter.")
         return
 
-    current_pos = min(current_pos, len(view) - 1)
+    key = "current_review_pos"
+    if key not in st.session_state:
+        st.session_state[key] = 0
+    st.session_state[key] = min(st.session_state[key], len(view) - 1)
+
+    previous_col, next_col, jump_col = st.columns([1, 1, 3])
+    with previous_col:
+        if st.button("Previous"):
+            st.session_state[key] = max(st.session_state[key] - 1, 0)
+    with next_col:
+        if st.button("Next"):
+            st.session_state[key] = min(st.session_state[key] + 1, len(view) - 1)
+    with jump_col:
+        target_id = st.text_input("Go to image_id (e.g. PMC10149840_001)").strip()
+        if target_id:
+            mask = view["image_id"] == target_id
+            if mask.any():
+                st.session_state[key] = int(mask.idxmax())
+            else:
+                st.warning(f"'{target_id}' not in current view.")
+
+    current_pos = st.session_state[key]
     row = view.iloc[current_pos]
 
     # Image + metadata side by side
@@ -237,7 +234,8 @@ def main() -> None:
             master = df[df["image_id"] == row["image_id"]]
             if not master.empty:
                 master_idx = master.index[0]
-                save_row(df, master_idx, {**updates, "reviewed_at": "2026-08-28"})
+                reviewed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                save_row(df, master_idx, {**updates, "reviewed_at": reviewed_at})
                 st.success(f"Saved labels for {row['image_id']}")
                 st.cache_data.clear()
             else:

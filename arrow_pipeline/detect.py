@@ -68,6 +68,7 @@ COLUMNS = [
     "image_id",
     "has_arrow",
     "arrow_confidence",
+    "needs_manual_review",
     "arrow_area_px",
     "arrow_color_hue",
     "num_components",
@@ -172,28 +173,35 @@ def detect_arrow_by_lines(bgr: np.ndarray) -> dict:
     }
 
 
-def detect_arrows(path: Path) -> dict:
+def detect_arrows(path: Path, image_id: str) -> dict:
     """Run all detection strategies and return the best result."""
     bgr = load_image(path)
     if bgr is None:
-        return dict.fromkeys(COLUMNS, "")
+        return {column: "" for column in COLUMNS if column != "image_id"}
 
     color_result = detect_arrow_by_color(bgr)
-    if color_result["confidence"] >= ARROW_CONFIDENCE_THRESHOLD:
+    has_arrow = color_result["confidence"] >= ARROW_CONFIDENCE_THRESHOLD
+    needs_manual_review = False
+    if has_arrow:
         method = "color"
         result = color_result
     else:
         line_result = detect_arrow_by_lines(bgr)
-        method = "lines" if line_result["confidence"] > color_result["confidence"] else "color"
-        result = line_result if method == "lines" else color_result
+        if line_result["confidence"] > color_result["confidence"]:
+            method = "lines_candidate"
+            result = line_result
+            needs_manual_review = True
+        else:
+            method = "color"
+            result = color_result
 
-    has_arrow = result["confidence"] >= ARROW_CONFIDENCE_THRESHOLD
     mask_path = ""
-    if has_arrow and result.get("mask") is not None:
-        mask_path = save_mask(path, result["mask"])
+    if has_arrow and method == "color" and result.get("mask") is not None:
+        mask_path = save_mask(image_id, result["mask"])
 
     return {
         "has_arrow": has_arrow,
+        "needs_manual_review": needs_manual_review,
         "arrow_confidence": round(result["confidence"], 4),
         "arrow_area_px": result.get("total_area", 0),
         "arrow_color_hue": result.get("dominant_hue", "unknown"),
@@ -203,10 +211,10 @@ def detect_arrows(path: Path) -> dict:
     }
 
 
-def save_mask(image_path: Path, mask: np.ndarray) -> str:
+def save_mask(image_id: str, mask: np.ndarray) -> str:
     """Save arrow mask as PNG in data/inpainted/."""
     ensure_dirs()
-    mask_name = f"{image_path.stem}_arrow_mask.png"
+    mask_name = f"{image_id}_arrow_mask.png"
     mask_path = INPAINTED / mask_name
     cv2.imwrite(str(mask_path), mask)
     return mask_path.name
@@ -220,7 +228,7 @@ def detect_all(limit: Optional[int] = None) -> pd.DataFrame:
     """Run arrow detection on all raw images."""
     # Load cases.csv for the image_id -> path mapping (handles irregular filenames)
     cases_df = pd.read_csv(METADATA / "cases.csv", dtype=str).fillna("")
-    path_to_id = dict(zip(cases_df["path"], cases_df["image_id"]))
+    path_to_id = dict(zip(cases_df["path"].str.replace("\\", "/", regex=False), cases_df["image_id"]))
 
     image_paths = sorted(
         p for p in RAW.rglob("*")
@@ -236,12 +244,12 @@ def detect_all(limit: Optional[int] = None) -> pd.DataFrame:
         if (idx + 1) % 50 == 0:
             print(f"  {idx + 1}/{total}...")
 
-        rel = str(path.relative_to(METADATA.parent))
+        rel = path.relative_to(METADATA.parent).as_posix()
         image_id = path_to_id.get(rel)
         if image_id is None:
-            image_id = path.stem  # fallback
+            raise KeyError(f"Raw image is not present in cases.csv: {rel}")
 
-        result = detect_arrows(path)
+        result = detect_arrows(path, image_id)
         row = {"image_id": image_id, **result}
         rows.append(row)
 
