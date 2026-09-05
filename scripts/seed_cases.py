@@ -155,6 +155,11 @@ def describe(path: Path, captions: dict, papers: dict, seq: int) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true", help="print, do not write")
+    ap.add_argument(
+        "--allow-missing-existing",
+        action="store_true",
+        help="allow replacing cases.csv when existing manifest paths are absent from data/raw/",
+    )
     args = ap.parse_args()
 
     ensure_dirs()
@@ -172,6 +177,20 @@ def main() -> None:
 
     if CASES_CSV.exists():
         old = pd.read_csv(CASES_CSV, dtype=str, keep_default_na=False)
+        if "path" not in old.columns:
+            raise ValueError(f"Existing manifest has no path column: {CASES_CSV}")
+
+        missing_existing = sorted(set(old["path"]) - set(fresh["path"]))
+        if missing_existing:
+            print(
+                f"existing manifest: {len(missing_existing)} paths are absent from data/raw/"
+            )
+            if not args.dry_run and not args.allow_missing_existing:
+                raise SystemExit(
+                    "Refusing to shrink cases.csv. Restore the files or rerun with "
+                    "--allow-missing-existing after reviewing the missing-path inventory."
+                )
+
         # human decisions win; everything measured is refreshed
         keep = ["label", "sequence", "plane", "has_arrow", "notes", "reviewed_at"]
         merged = fresh.merge(

@@ -130,7 +130,7 @@ def section_quality(df: pd.DataFrame) -> dict[str, Any]:
             break
 
     if quality_col is None or df.empty:
-        return {"flagged": 0, "ok": 0, "flags": {}}
+        return {"flagged": 0, "ok": 0, "pct_flagged": "0%", "flags": {}}
 
     flags_series = df[quality_col]
     ok = int((flags_series == "OK").sum())
