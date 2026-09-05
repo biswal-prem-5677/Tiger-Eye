@@ -1,0 +1,152 @@
+# Base configuration. Every experiment config overrides a subset of these keys.
+# Any change here invalidates comparability -> the resolved config is hashed into every run id.
+
+project:
+  name: tigereye
+  seed: 1337
+  deterministic: true
+  research_use_only: true          # hard-coded posture; never flip this
+
+paths:
+  root: .
+  raw: data/00_raw
+  interim: data/01_interim
+  processed: data/02_processed
+  splits: data/03_splits
+  external: data/external
+  metadata: metadata
+  masks: masks
+  annotations: annotations
+  results: results
+
+acquisition:
+  ncbi:
+    tool: tigereye
+    email: CHANGE_ME@example.org      # required by NCBI usage policy
+    api_key: ${oc.env:NCBI_API_KEY,null}
+    requests_per_second: 2.5          # 3/s limit without a key; stay under it
+    retries: 5
+  radiopaedia:
+    mode: manual_ingest               # manual_ingest | api  (api requires token + permission_reference)
+    token: ${oc.env:RADIOPAEDIA_TOKEN,null}
+    permission_reference: null        # e.g. "email 2026-08-01, ref RP-1234"
+    allow_html_crawl: false           # never true: prohibited by site terms
+  licence_gate:
+    allow_redistribution:
+      - CC0-1.0
+      - CC-BY-4.0
+      - CC-BY-3.0
+      - CC-BY-SA-4.0
+      - CC-BY-NC-4.0
+      - CC-BY-NC-SA-4.0
+      - CC-BY-NC-SA-3.0
+      - publisher-permission
+    deny_redistribution_patterns: ["-ND-", "restricted-dua", "unknown", "all-rights-reserved"]
+  min_image_side_px: 128
+
+p2d:                                  # figure pipeline (regime R1)
+  panel_split: true
+  autocrop: true
+  grayscale: true
+  inpaint: true                       # ablation axis: shortcut audit
+  denoise: false
+  clip: [1.0, 99.0]
+  contrast: none                      # none | clahe | histmatch
+  size: 224
+  norm: zscore                        # zscore | imagenet
+  jpeg_aug_quality: [40, 95]          # regime augmentation (train only)
+
+p3d:                                  # volumetric pipeline (regimes R2/R3)
+  reorient: RAS
+  n4: true
+  denoise: false
+  spacing_mm: [1.0, 1.0, 1.0]
+  keep_native_variant: true
+  skullstrip: synthstrip              # synthstrip | hdbet | antspynet | bet | none
+  register_to_mni: true               # atlas ROI transfer only
+  harmonize: zscore                   # zscore | whitestripe | nyul | none
+  pallidal_slices: 3                  # +/- k around max-GP-area slice
+
+roi:
+  method: atlas                       # atlas | learned3d | keypoint2d
+  atlas: harvard_oxford_subcortical   # harvard_oxford_subcortical | cit168 | atag | ahead
+  crop_mm: 64.0
+  crop_px: 96
+  polar:
+    radial_bins: 64
+    angular_bins: 128
+    log_polar: true
+  jitter_mm_train: 3.0
+  tiger_index:
+    core_band: [0.00, 0.35]
+    rim_band:  [0.45, 0.85]
+    reference_structure: putamen
+
+data:
+  label: sign_present                 # sign_present | disease_label | eot_grade
+  eligible_sequences: [T2, FLAIR, T2STAR, PD]
+  require_pallidal_plane: true
+  exclude_equivocal: true             # pre-specified; sensitivity analysis flips this
+  group_keys: [patient_uid, article_id]
+  stratify_keys: [sign_present, sequence, regime]
+  input: gp_crop                      # slice | gp_crop | polar | multi
+  batch_size: 32
+  num_workers: 4
+  balanced_sampler: true
+
+model:
+  name: resnet18
+  pretrained: imagenet                # imagenet | radimagenet | ssl_ours | none
+  in_chans: 1
+  num_classes: 1
+  drop_rate: 0.2
+
+train:
+  epochs: 100
+  optimizer: adamw
+  lr: 3.0e-4
+  weight_decay: 0.05
+  scheduler: cosine
+  warmup_epochs: 5
+  loss: bce                           # bce | focal | logit_adjusted
+  pos_weight: auto
+  amp: true
+  ema_decay: 0.999
+  early_stopping:
+    monitor: val_pr_auc
+    patience: 15
+    mode: max
+  grad_clip: 1.0
+
+eval:
+  primary_metric: pr_auc
+  operating_point:
+    strategy: min_sensitivity
+    target: 0.95
+  bootstrap:
+    n: 10000
+    unit: patient_uid
+    seed: 20260726
+  calibration:
+    method: temperature               # temperature | vector | isotonic | none
+    split: calibration
+  conformal:
+    alpha: 0.10
+    mode: split                       # split | mondrian_site
+  subgroups: [sex, age_band, sequence, site_id, field_strength_t]
+
+uncertainty:
+  ensemble_seeds: [0, 1, 2, 3, 4]
+  mc_dropout_passes: 30
+  tta: true
+  ood: mahalanobis                    # mahalanobis | energy | knn | none
+
+explain:
+  methods: [gradcam, gradcampp, hirescam, integrated_gradients, occlusion, attention_rollout]
+  faithfulness: [aopc_deletion, aopc_insertion, pointing_game, mask_iou]
+  target_masks: [rim, core, gp, arrow]
+
+logging:
+  backend: mlflow                     # mlflow | wandb | none
+  experiment: tigereye
+  log_predictions: true

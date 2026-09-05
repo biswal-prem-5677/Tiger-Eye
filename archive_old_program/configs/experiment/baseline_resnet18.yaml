@@ -1,0 +1,25 @@
+# Reference baseline. Every other experiment must differ from this file in as few keys
+# as possible so that ablation attribution is unambiguous.
+defaults: base.yaml
+
+experiment:
+  name: baseline_resnet18
+  description: "ImageNet-init ResNet18 on GP crops, grouped 5x5 nested CV, 3 seeds"
+  hypothesis: "reference floor for the deep-learning track"
+  seeds: [0, 1, 2]
+
+data:
+  input: gp_crop
+  batch_size: 32
+
+model:
+  name: resnet18
+  pretrained: imagenet
+  in_chans: 1
+
+train:
+  epochs: 100
+  lr: 3.0e-4
+
+eval:
+  regimes: [E1_internal_cv, E2_leave_source_out, E3_site_holdout]   # E4 stays sealed

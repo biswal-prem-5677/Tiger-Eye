@@ -1,0 +1,69 @@
+# --- data: never commit images or volumes ---
+# This repository contains the reproducible pipeline, not a public medical-image
+# dataset. Keep all harvested or derived pixels local.
+data/**
+!data/**/.gitkeep
+!data/03_splits/*.json
+masks/**
+!masks/.gitkeep
+annotations/**
+!annotations/.gitkeep
+!annotations/**/*.json
+
+# Explicit backstop: never add image or medical-volume files from any folder.
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.bmp
+*.tif
+*.tiff
+*.dcm
+*.nii
+*.nii.gz
+
+# metadata: CSVs ARE tracked (they are the dataset spine); provenance log is large
+metadata/*.parquet
+metadata/provenance.jsonl
+metadata/.cache/
+
+# results
+results/checkpoints/**
+results/logs/**
+results/predictions/**
+!results/**/.gitkeep
+mlruns/
+wandb/
+outputs/
+.hydra/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# env / secrets: NCBI api key, radiopaedia token, site credentials
+.env
+*.token
+secrets.yaml
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local assistant/editor state
+.claude/
+.codex/

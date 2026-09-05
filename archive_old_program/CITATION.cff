@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+title: "Tiger-Eye-AI: automatic detection of the Eye-of-the-Tiger sign in brain MRI (PKAN/NBIA)"
+message: "If you use this software, dataset or benchmark, please cite it."
+type: software
+authors:
+  - family-names: "<Surname>"
+    given-names: "<Given name>"
+    affiliation: "<Institution>"
+    orcid: "https://orcid.org/0000-0000-0000-0000"
+version: 0.1.0
+date-released: "2026-07-26"
+license: Apache-2.0
+repository-code: "https://github.com/<org>/tiger-eye-ai"
+keywords:
+  - medical imaging
+  - magnetic resonance imaging
+  - rare disease
+  - pantothenate kinase-associated neurodegeneration
+  - neurodegeneration with brain iron accumulation
+  - benchmark
+references:
+  - type: data
+    title: "TigerEye-Bench v1.0"
+    doi: "10.5281/zenodo.XXXXXXX"
+    license: CC-BY-NC-SA-4.0
+    notes: >
+      Tier A contains only redistributable, licence-cleared images with per-image attribution.
+      Tier B ships rebuild manifests (URL + hash + preprocessing recipe) for material that
+      cannot be redistributed. Tier C (clinical external set) is never released and backs the
+      hidden-test-set leaderboard.

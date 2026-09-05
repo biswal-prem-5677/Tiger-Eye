@@ -1,0 +1,52 @@
+# Flagship: RAP-Net (Radial-Annulus Prior Network). See docs/06_modeling_spec.md §2.
+defaults: base.yaml
+
+experiment:
+  name: rapnet_full
+  description: "polar + profile + appearance branches, siamese symmetry, TI auxiliary head"
+  hypotheses: [H1, H2, H3, H4]      # docs/08_statistics_plan.md
+  seeds: [0, 1, 2]
+
+data:
+  input: multi                       # provides gp_crop, polar map and radial profile per side
+  batch_size: 32
+
+model:
+  name: rapnet
+  appearance_backbone: resnet18
+  pretrained: imagenet
+  polar:
+    radial_bins: 64
+    angular_bins: 128
+    circular_padding: true
+    kernel: [3, 7]                   # anisotropic: narrow in r, wide in theta
+  profile_encoder: cnn1d             # cnn1d | transformer1d
+  symmetry: siamese_diff             # none | siamese_diff | siamese_full
+  heads:
+    sign_per_side: true
+    grade_ordinal: true              # CORN/CORAL
+    tiger_index: true                # auxiliary regression
+    profile_recon: true              # auxiliary self-supervision
+
+train:
+  loss_weights:
+    sign: 1.0
+    grade: 0.3
+    tiger_index: 0.2
+    profile_recon: 0.1
+    angular_consistency: 0.1
+    symmetry_reg: 0.05
+
+ablations:                            # each is run as its own child config
+  - appearance_only
+  - polar_only
+  - profile_only
+  - no_symmetry
+  - no_ti_aux
+  - no_angular_consistency
+  - gt_centroid                       # decouples localization error from classification
+  - jitter_sweep_mm: [0, 1, 2, 3, 5]
+
+label_efficiency:
+  n_positive_levels: [25, 50, 100, 200, -1]   # -1 = all
+  repeats: 3

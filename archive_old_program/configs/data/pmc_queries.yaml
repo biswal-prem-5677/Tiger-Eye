@@ -1,0 +1,76 @@
+# PMC / PubMed queries for candidate positive figures.
+# Every query is versioned; `run_log` is appended by scripts/acquire_pmc.py so the
+# dataset paper can state exactly what was searched, when, and how many hits it returned.
+
+defaults:
+  db: pmc
+  retmax: 500
+  open_access_only: true          # confirmed via the OA Web Service, not assumed
+
+queries:
+  - id: Q1_eot_sign
+    term: '"eye of the tiger"[Text Word] AND (MRI OR "magnetic resonance")'
+    intent: primary positives
+  - id: Q2_pkan
+    term: '(PKAN OR "pantothenate kinase-associated neurodegeneration" OR "pantothenate kinase associated neurodegeneration") AND (MRI OR "magnetic resonance" OR imaging)'
+    intent: primary positives
+  - id: Q3_nbia
+    term: '("neurodegeneration with brain iron accumulation" OR NBIA) AND (MRI OR "magnetic resonance")'
+    intent: positives + related NBIA subtypes (difficult negatives)
+  - id: Q4_hallervorden
+    term: '"Hallervorden-Spatz" AND (MRI OR "magnetic resonance")'
+    intent: historical naming, older case reports
+  - id: Q5_pank2
+    term: 'PANK2 AND (MRI OR imaging OR "globus pallidus")'
+    intent: genetically confirmed cases
+  - id: Q6_mimics
+    term: '("eye of the tiger" AND (("progressive supranuclear palsy") OR ("multiple system atrophy") OR neuroferritinopathy OR "carbon monoxide" OR Wilson))'
+    intent: mimics / difficult negatives / faux-EoT
+  - id: Q7_gp_iron
+    term: '("globus pallidus" AND (hypointensity OR "iron accumulation") AND (T2 OR SWI OR QSM))'
+    intent: grade-1 iron-only distractors
+  - id: Q8_neg_controls
+    term: '("normal brain MRI" OR "unremarkable brain MRI") AND (axial AND "T2-weighted")'
+    intent: figure-regime negative controls (critical — matches the positives' regime)
+  - id: Q9_bg_disorders
+    term: '(("Parkinson disease" OR "multiple system atrophy" OR "progressive supranuclear palsy" OR Huntington OR "Wilson disease") AND "basal ganglia" AND MRI)'
+    intent: difficult negatives from the figure regime
+
+# Caption-level scoring applied to every extracted <fig>.
+caption_scoring:
+  positive_terms:
+    "eye of the tiger": 5
+    "eye-of-the-tiger": 5
+    pantothenate: 4
+    PKAN: 4
+    PANK2: 4
+    NBIA: 3
+    "Hallervorden": 3
+    "globus pallidus": 3
+    pallidal: 2
+    "T2-weighted": 2
+    "T2 weighted": 2
+    axial: 1
+    FLAIR: 1
+    SWI: 1
+    hypointens: 1
+    hyperintens: 1
+  negative_terms:
+    western blot: -8
+    immunohisto: -8
+    pedigree: -8
+    electrophoresis: -8
+    "flow cytometry": -8
+    chromatogram: -6
+    sequencing: -4
+    histolog: -6
+    "kaplan-meier": -6
+    graph: -3
+    chart: -3
+    schematic: -3
+    photograph: -2
+    ultrasound: -4
+    "chest x-ray": -6
+  min_score_to_download: 3
+
+run_log: []   # appended automatically: {query_id, utc, db, hits, retrieved, kept}
