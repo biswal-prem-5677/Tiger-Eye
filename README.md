@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/biswal-prem-5677/Tiger-Eye/main/assets/banner.svg" alt="Tiger Eye" width="100%"/></p>
+
 # Tiger Eye
 
 Practical research pipeline for curating and analysing publication figures that
